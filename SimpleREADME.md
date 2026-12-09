@@ -53,7 +53,7 @@ The script currently uses example rates:
 
 Replace the rates in the script with the rates from your course skeleton, if provided.
 
-Paste the values printed by your run here:
+ values printed from the code run :
 
 | Measure | SimPy | Hand-coded FEL |
 |---|---:|---:|
