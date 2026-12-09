@@ -1,71 +1,85 @@
-# Two-Server-Queue
+# Two-Server Queue Hand Trace
 
-Here is a complete, step-by-step hand trace for a **Two-Server Queue (\(M/M/2\) or \(G/G/2\))** using the **Future Event List (FEL) Next-Event Engine** taught in Lectures 14 & 15.
+This README presents a complete step-by-step hand trace of a **two-server queue** using the **Future Event List (FEL) Next-Event Engine**.
 
----
+> **Legend:** `A` = arrival, `D₁` = Server 1 departure, `D₂` = Server 2 departure
 
-### Scenario Setup & Operating Rules
+## Scenario
 
-* **Servers**: Server 1 (\(S_1\)) and Server 2 (\(S_2\)).
-* **Selection Policy**:
-  1. If **both servers are idle**, an arriving customer goes to **Server 1** (Primary/Senior server).
-  2. If **Server 1 is busy** but **Server 2 is idle**, the customer goes to **Server 2**.
-  3. If **both servers are busy**, the customer enters the waiting line (\(LQ\)).
-* **State Variables**:
-  * \(LQ(t)\): Number of customers waiting in line.
-  * \(S_1(t)\): Server 1 status (\(0 = \text{Idle}, 1 = \text{Busy}\)).
-  * \(S_2(t)\): Server 2 status (\(0 = \text{Idle}, 1 = \text{Busy}\)).
+### Servers
 
-#### Customer Input Data:
-* **C1**: Arrives at \(t=0\), Service Time = \(4\)
-* **C2**: Arrives at \(t=2\), Service Time = \(5\)
-* **C3**: Arrives at \(t=3\), Service Time = \(3\)
-* **C4**: Arrives at \(t=5\), Service Time = \(2\)
-* **C5**: Arrives at \(t=8\), Service Time = \(4\)
+- **Server 1 (`S₁`)**: Primary server
+- **Server 2 (`S₂`)**: Secondary server
 
----
+### State Variables
 
-### 1. The Next-Event Engine Execution Table (FEL Clock View)
+| Variable | Meaning | Possible Values |
+|:--|:--|:--|
+| `LQ(t)` | Number of customers in the waiting line | 0 or more |
+| `S₁(t)` | Status of Server 1 | `0` = idle, `1` = busy |
+| `S₂(t)` | Status of Server 2 | `0` = idle, `1` = busy |
 
-At each step, the simulation engine **peeks at the FEL**, advances `Clock` to the earliest scheduled event, updates the system state, and schedules any new events.
+### Arrival and Service Assignment Rule
 
-| Clock (\(t\)) | System State (\(LQ, S_1, S_2\)) | Future Event List (FEL) | Event Processed & Action Taken |
-| :---: | :---: | :--- | :--- |
-| **0** | \(LQ=0, S_1=1, S_2=0\) | \((A, 2, C2), (D_1, 4, C1)\) | **C1 Arrives**: Both servers idle. C1 enters \(S_1\). Schedules C2 arrival at \(t=2\) and C1 departure from \(S_1\) at \(t=4\). |
-| **2** | \(LQ=0, S_1=1, S_2=1\) | \((A, 3, C3), (D_1, 4, C1), (D_2, 7, C2)\) | **C2 Arrives**: \(S_1\) is busy, but \(S_2\) is free. C2 enters \(S_2\). Schedules C3 arrival at \(t=3\) and C2 departure from \(S_2\) at \(t=7\). |
-| **3** | \(LQ=1, S_1=1, S_2=1\) | \((D_1, 4, C1), (A, 5, C4), (D_2, 7, C2)\) | **C3 Arrives**: Both \(S_1\) and \(S_2\) are busy! C3 enters queue (\(LQ=1\)). Schedules C4 arrival at \(t=5\). |
-| **4** | \(LQ=0, S_1=1, S_2=1\) | \((A, 5, C4), (D_1, 7, C3), (D_2, 7, C2)\) | **C1 Departs \(S_1\)**: \(S_1\) becomes free and immediately pulls C3 from queue (\(LQ\) drops to 0). Schedules C3 departure from \(S_1\) at \(t=4+3=7\). |
-| **5** | \(LQ=1, S_1=1, S_2=1\) | \((D_1, 7, C3), (D_2, 7, C2), (A, 8, C5)\) | **C4 Arrives**: Both servers busy! C4 enters queue (\(LQ=1\)). Schedules C5 arrival at \(t=8\). |
-| **7** | \(LQ=0, S_1=1, S_2=0\) | \((A, 8, C5), (D_1, 9, C4)\) | **C3 Departs \(S_1\) & C2 Departs \(S_2\)**: \(S_1\) pulls C4 from queue (\(LQ \to 0\), \(D_1\) scheduled at \(t=7+2=9\)). \(S_2\) queue is empty, so \(S_2\) becomes **Idle** (\(S_2=0\)). |
-| **8** | \(LQ=0, S_1=1, S_2=1\) | \((D_1, 9, C4), (D_2, 12, C5)\) | **C5 Arrives**: \(S_1\) busy, but \(S_2\) is idle! C5 enters \(S_2\). Schedules C5 departure from \(S_2\) at \(t=8+4=12\). |
-| **9** | \(LQ=0, S_1=0, S_2=1\) | \((D_2, 12, C5)\) | **C4 Departs \(S_1\)**: Queue is empty. \(S_1\) becomes **Idle** (\(S_1=0\)). |
-| **12** | \(LQ=0, S_1=0, S_2=0\) | *(Empty)* | **C5 Departs \(S_2\)**: Queue is empty. \(S_2\) becomes **Idle**. System empty—Simulation Ends! |
+1. **Both servers idle**: The arrival enters **Server 1**.
+2. **Server 1 busy, Server 2 idle**: The arrival enters **Server 2**.
+3. **Both servers busy**: The arrival enters the waiting line (`LQ`).
 
----
+If a server becomes idle and customers are waiting, the first queued customer immediately begins service on that server.
 
-### 2. The Customer Summary Table
+### Customer Data
 
-By tracking each customer's arrival time, service start, server assignment, and departure time, we can compute exact system performance metrics:
+| Customer | Arrival Time | Service Time |
+|:--:|:--:|:--:|
+| C1 | 0 | 4 |
+| C2 | 2 | 5 |
+| C3 | 3 | 3 |
+| C4 | 5 | 2 |
+| C5 | 8 | 4 |
 
-| Customer | Arrival Time | Server Assigned | Service Starts | Service Duration | Service Ends | Wait Time in Queue | Total Time in System |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **C1** | 0 | **Server 1** | 0 | 4 | 4 | 0 | 4 |
-| **C2** | 2 | **Server 2** | 2 | 5 | 7 | 0 | 5 |
-| **C3** | 3 | **Server 1** | 4 | 3 | 7 | 1 | 4 |
-| **C4** | 5 | **Server 1** | 7 | 2 | 9 | 2 | 4 |
-| **C5** | 8 | **Server 2** | 8 | 4 | 12 | 0 | 4 |
+## FEL Simulation Trace
+
+The simulation clock advances to the earliest event in the Future Event List (FEL). The system state shown below is the state **after** each event is processed.
+
+| Time | `LQ` | `S₁` | `S₂` | Future Event List after processing | Event and action |
+|:--:|:--:|:--:|:--:|:--|:--|
+| **0** | 0 | 1 | 0 | `(A, 2, C2)`, `(D₁, 4, C1)` | **C1 arrives:** C1 enters Server 1. C2's arrival and C1's departure are scheduled. |
+| **2** | 0 | 1 | 1 | `(A, 3, C3)`, `(D₁, 4, C1)`, `(D₂, 7, C2)` | **C2 arrives:** Server 1 is busy, so C2 enters Server 2. C3's arrival and C2's departure are scheduled. |
+| **3** | 1 | 1 | 1 | `(D₁, 4, C1)`, `(A, 5, C4)`, `(D₂, 7, C2)` | **C3 arrives:** Both servers are busy, so C3 enters the queue. C4's arrival is scheduled. |
+| **4** | 0 | 1 | 1 | `(A, 5, C4)`, `(D₁, 7, C3)`, `(D₂, 7, C2)` | **C1 departs:** Server 1 becomes free and immediately starts C3. C3's departure is scheduled. |
+| **5** | 1 | 1 | 1 | `(D₁, 7, C3)`, `(D₂, 7, C2)`, `(A, 8, C5)` | **C4 arrives:** Both servers are busy, so C4 enters the queue. C5's arrival is scheduled. |
+| **7** | 0 | 1 | 0 | `(A, 8, C5)`, `(D₁, 9, C4)` | **C3 and C2 depart:** C3 leaves Server 1 and C2 leaves Server 2. C4 immediately starts on Server 1. |
+| **8** | 0 | 1 | 1 | `(D₁, 9, C4)`, `(D₂, 12, C5)` | **C5 arrives:** Server 1 is busy, but Server 2 is idle, so C5 enters Server 2. C5's departure is scheduled. |
+| **9** | 0 | 0 | 1 | `(D₂, 12, C5)` | **C4 departs:** Server 1 becomes idle because the queue is empty. |
+| **12** | 0 | 0 | 0 | Empty | **C5 departs:** Server 2 becomes idle. The system is empty, so the simulation ends. |
+
+## Customer Summary
+
+| Customer | Arrival | Server | Service Start | Service Duration | Departure | Queue Wait | Time in System |
+|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
+| C1 | 0 | 1 | 0 | 4 | 4 | 0 | 4 |
+| C2 | 2 | 2 | 2 | 5 | 7 | 0 | 5 |
+| C3 | 3 | 1 | 4 | 3 | 7 | 1 | 4 |
+| C4 | 5 | 1 | 7 | 2 | 9 | 2 | 4 |
+| C5 | 8 | 2 | 8 | 4 | 12 | 0 | 4 |
 | **Total** | — | — | — | **18** | — | **3** | **21** |
 
----
+## Performance Metrics
 
-### 3. Summary Performance Metrics
+| Metric | Calculation | Result |
+|:--|:--|:--:|
+| Total run time | `12 - 0` | **12 time units** |
+| Average queue wait, `Wq` | `(0 + 0 + 1 + 2 + 0) / 5` | **0.6 time units** |
+| Probability of waiting | `2 waiting customers / 5 customers` | **40%** |
+| Server 1 utilization | `9 busy units / 12 total units` | **75%** |
+| Server 2 utilization | `9 busy units / 12 total units` | **75%** |
 
-* **Total Run Time**: \(12 \text{ time units}\)
-* **Average Wait Time in Queue (\(w_Q\))**:  
-  \[\frac{\text{Total Queue Wait Time}}{\text{Total Customers}} = \frac{3}{5} = \mathbf{0.6 \text{ time units}}\]
-* **Probability of Waiting**:  
-  \[\frac{\text{Customers Who Waited}}{\text{Total Customers}} = \frac{2}{5} = \mathbf{40\%} \quad \text{(C3 and C4 waited)}\]
-* **Server 1 Utilization (\(\rho_1\))**:  
-  \[\text{Busy intervals: } [0,4] \text{ and } [4,9] \implies 9 \text{ units busy} \implies \frac{9}{12} = \mathbf{75\%}\]
-* **Server 2 Utilization (\(\rho_2\))**:  
-  \[\text{Busy intervals: } [2,7] \text{ and } [8,12] \implies 9 \text{ units busy} \implies \frac{9}{12} = \mathbf{75\%}\]
+### Waiting Customers
+
+- **C3** waited from time 3 to time 4: **1 time unit**
+- **C4** waited from time 5 to time 7: **2 time units**
+
+### Server Utilization
+
+- **Server 1**: Busy from `[0, 9]` for 9 time units.
+- **Server 2**: Busy from `[2, 7]` and `[8, 12]` for 9 time units in total.
